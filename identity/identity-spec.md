@@ -16,20 +16,20 @@
 This specification defines the Identity layer of the Open Transaction Layer (OTL) protocol, the foundation which establishes self-governed, cryptographic and legal identity. The Identity layer answers three questions for any participant in the network:
 
 1. **Who are you, cryptographically?** — the did:web and did:webvh methods and DID document structure (§2, §3).
-2. **Who are you, legally?** — Verifiable Credentials issued by accredited third parties, and how their revocation is checked (§4, §5).
-3. **Who decides whether to trust that attribution?** — the trust anchor model (§6), with the OTL LEI Credential as its first concrete instance (§4).
+2. **Who are you, legally?** — Verifiable Credentials that attest to legal identity, and how their revocation is checked (§4, §5).
+3. **Who decides whether to trust that attribution?** — each verifier applies its own policy for which issuers to trust for each credential type (§6), with the OTL LEI Credential as the first example (§4).
 
-This document is scoped to those three areas. 
+This document is scoped to those three areas.
 
 ### 1.1 Normative Language
 
-MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are used per RFC 2119. Where this document reproduces a rule from a message or field table defined elsewhere in the OTL spec set, that table is treated as authoritative and this document adds only explanatory framing.
+MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are used per RFC 2119.
 
 ---
 
 ## 2. Digital Identity, provided by DID
 
-Every OTL network participant is identified by a did:webvh or did:web Decentralized Identifier. Both methods resolve to an HTTPS endpoint hosted on the participant's own domain; there is no external registry, blockchain anchor, or consortium-operated directory in the resolution path. This directly serves design principles P3 (Self-Sufficient) and P4 (Open): any entity that controls an HTTPS domain can mint a DID and begin exchanging protocol messages, and no single operator sits in the resolution path for any other participant's identity. Participants MAY delegate some or all of their protocol participation to a trusted and contracted software provider while maintaining responsibility for counterparty due diligence.
+Every OTL network participant is identified by a did:webvh or did:web Decentralized Identifier. Both methods resolve to an HTTPS endpoint hosted on the participant's own domain; there is no external registry, blockchain anchor, or consortium-operated directory in the resolution path. Any entity that controls an HTTPS domain can mint a DID without approval from a central operator. Participants MAY delegate some or all of their protocol participation to a trusted and contracted software provider while maintaining responsibility for counterparty due diligence.
 
 ### 2.1 Method Selection
 
@@ -67,9 +67,7 @@ The `watchers` parameter lives in the version log (§2.3), so whoever holds the 
 
 Domain control establishes cryptographic identity within the network — nothing more.
 
-Neither did:web nor did:webvh attests to the legal entity behind the domain. That is the responsibility of the Attribution layer (§4) — Verifiable Credentials issued by trusted third parties.
-
-Trust evaluation of an attribution claim is a local decision made by each counterparty (P5 — Decentralized Trust & Attestation), not a network-level gatekeeping function.
+Neither did:web nor did:webvh attests to the legal entity behind the domain. Verifiable Credentials (§4) can provide that attribution. Each verifier decides whether to trust an attribution claim under its own policy (§6.1); there is no network-wide trust decision.
 
 
 ---
@@ -118,7 +116,7 @@ This inventory covers only keys the Identity layer itself defines and governs. O
 
 | Key | Type | Holder | Status | Purpose |
 |---|---|---|---|---|
-| Credential signing key (`assertionMethod`) | Ed25519VerificationKey2020 or JsonWebKey2020 (§3.1.1) | Credential issuer (e.g. a Local Operating Unit, or platform operator prior to LOU onboarding) | Conditional — MUST for credential issuers, §3.2.1 | Dedicated key credential issuers MUST use to sign verifiable credentials (§4.3), referenced from the DID document's `assertionMethod`; a proof signed by any key not referenced there MUST be rejected. |
+| Credential signing key (`assertionMethod`) | Ed25519VerificationKey2020 or JsonWebKey2020 (§3.1.1) | Credential issuer (e.g. a Local Operating Unit or a hosting provider) | Conditional — MUST for credential issuers, §3.2.1 | Dedicated key credential issuers MUST use to sign verifiable credentials (§4.3), referenced from the DID document's `assertionMethod`; a proof signed by any key not referenced there MUST be rejected. |
 | DID Management Key | Method-defined multikey (Ed25519 under did:webvh 1.0, which permits only the `eddsa-jcs-2022` cryptosuite for log entry proofs) | DID operator's DID Management System | Required | Declared via the did:webvh `updateKeys` parameter, not `verificationMethod`. Authorizes publication of new log entries — key rotation, service-entry changes, deactivation. See §3.2.2. |
 
 #### 3.2.1 Credential Signing Key (`assertionMethod`) — Conditional (MUST for credential issuers)
@@ -199,15 +197,13 @@ This section is in three parts. §4.1–§4.5 define a general Verifiable Creden
 
 ### 4.1 Attribution Layer Overview
 
-did:webvh establishes cryptographic identity — proof of control of a domain — but does not attest to the legal entity behind it. Legal entity attribution is provided by Credential Issuers: trusted third parties that digitally sign claims about network participants, conforming to the W3C Verifiable Credentials Data Model v2.0.
+did:webvh establishes cryptographic identity — proof of control of a domain — but does not attest to the legal entity behind it. Credential issuers can attest to legal identity by digitally signing claims about network participants using the W3C Verifiable Credentials Data Model v2.0. Issuing a credential does not make the issuer trusted.
 
 ### 4.2 Credential Issuers
 
-Credential issuers are entities that:
+Any entity with its own did:webvh can issue credentials using a credential signing key referenced from its `assertionMethod` (§3.2.1). OTL does not require network-wide accreditation or approval to issue credentials. Individual credential types can impose issuer requirements; for example, an OtlLeiCredential must be issued by a Local Operating Unit (§4.8).
 
-- Hold their own did:webvh.
-- Issue W3C Verifiable Credentials signed with their own credential signing key, referenced from their `assertionMethod` (§3.2.1).
-- Are trusted by network participants according to each participant's own local policy (§6).
+Each verifier decides which issuer DIDs to trust for each credential type under its own policy (§6.1).
 
 ### 4.3 Generic Credential Structure
 
@@ -237,7 +233,7 @@ Participants publish their credentials at `/.well-known/whois.vp`, located via t
 | `type` | `string[]` | `["VerifiablePresentation"]` |
 | `holder` | `string` | did:webvh of the participant that assembled and signed this VP |
 | `verifiableCredential` | `Credential[]` | Array of W3C VCs of potentially mixed types — each carries its own proof signed by its own issuer |
-| `proof` | `CredentialProof` | VP proof, signed by the holder's own signing key — separate from each VC's own proof. Which key a holder uses when it is not itself acting as a credential issuer is defined by whichever other layer specifies that key, not by this specification. |
+| `proof` | `CredentialProof` | VP proof signed by a key referenced in the holder's `authentication` (§6.3), separate from each VC's issuer proof. |
 
 ### 4.5 Credential Lifecycle (General)
 
@@ -566,13 +562,13 @@ Each participant independently defines their own trust perimeter — the set of 
 
 A participant MAY also explicitly whitelist or blacklist individual DIDs as trusted/untrusted counterparties, independent of which issuer vouches for them.
 
-When a counterparty falls outside the trust perimeter, the participant sends `otl:message/abort` to terminate the interaction and signals the reason (see reference-messages: Abort, code `risk-profile-rejected` | `trust-not-established`).
+If a counterparty does not meet the participant's local trust requirements, the participant MUST NOT start or continue the interaction. This specification does not define how to signal that decision to the counterparty.
 
 > **Note:** LOU trust anchors for OtlLeiCredential (§4.6) are configured exactly this way, like any other credential issuer — there is no protocol-defined exception to the locally configured model.
 
 ### 6.2 Trust Violation Handling
 
-Any failure in a validation chain (§5.3) — an untrusted issuer, a failed proof, a revoked credential at any link, or an unreachable status list — MUST cause the validator to treat the credential as invalid and, where applicable to an in-progress flow, to abort per §6.1.
+Any failure in a validation chain (§5.3) — an untrusted issuer, a failed proof, a revoked credential at any link, or an unreachable status list — MUST cause the validator to treat the credential as invalid. If the counterparty does not meet the participant's local trust requirements without that credential, §6.1 applies.
 
 ### 6.3 CredentialProof (DataIntegrityProof)
 
@@ -593,7 +589,7 @@ where `unsecuredDocument` is the document with the `proof` field removed, and `p
 | `type` | Always `"DataIntegrityProof"` |
 | `cryptosuite` | `eddsa-jcs-2022` for an Ed25519 signing key, or `ecdsa-jcs-2019` for a P-256 (JsonWebKey2020) signing key — whichever the signer's key type is (§3.1.1). A verifier MUST reject a proof whose cryptosuite does not match the key type, or is neither of these. |
 | `created` | ISO 8601 creation timestamp |
-| `verificationMethod` | Key reference: on a VC, a key reference under the issuer's DID that is listed in the issuer's `assertionMethod` (§3.2.1) — the Identity layer mandates a dedicated key for this purpose. On a VP, the key reference is under the holder's DID (the VP `holder` field) and MUST be listed in the holder's `authentication`. Which signing key the holder uses for presentations is defined by whichever other layer specifies the holder's general-purpose signing key, not by this specification. |
+| `verificationMethod` | Key reference: on a VC, a key reference under the issuer's DID that is listed in the issuer's `assertionMethod` (§3.2.1) — the Identity layer mandates a dedicated key for this purpose. On a VP, the key reference is under the holder's DID (the VP `holder` field) and MUST be listed in the holder's `authentication` (§3.3). |
 | `proofPurpose` | `"assertionMethod"` on a VC; `"authentication"` on a VP. A verifier MUST reject a proof whose `proofPurpose` is not the one its document type requires, and MUST require the key to be referenced from the matching relationship in the signer's DID document. |
 | `proofValue` | Multibase base58btc string (`z`-prefix) of the raw signature — 64 bytes for Ed25519. |
 
