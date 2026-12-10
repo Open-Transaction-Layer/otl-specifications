@@ -559,17 +559,7 @@ The table below tracks the protocol-level changes this analysis recommends again
 
 ---
 
-## 9. Open Questions
-
-1. Should witnesses be mandatory for issuers and for DIDs used in payment flows, and who operates an independent one? (T-DID-01, T-DID-07)
-2. Which approval policy governs each use of a DID management key, given that compromise of the current key is an undetectable takeover? (T-DID-02)
-3. What is the fail-closed or fail-open policy per transfer risk tier when status lists are unreachable? (T-REV-04)
-4. Should operator-attested LEI bindings use the OtlLeiCredential type or a distinct type? (T-TA-05)
-5. How many approvers are required for an LEI binding, and what exactly does the approval device display? (T-TA-06)
-
----
-
-## 10. Priority Summary
+## 9. Priority Summary
 
 | Priority | Threats | Rationale |
 |---|---|---|
