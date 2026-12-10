@@ -55,7 +55,7 @@ Section references of the form "§x.y" refer to the OTL Identity Layer Specifica
 
 ## 3. Trust Assumptions
 
-1. Cryptographic primitives (Ed25519, P-256, SHA-256, X25519) are secure when correctly implemented and parameter-validated.
+1. Cryptographic primitives accepted by local policy are secure against the relevant threats when correctly implemented and parameter-validated. The recommended classical public-key algorithms (Ed25519, P-256, and X25519) are not post-quantum secure.
 2. TLS and the WebPKI authenticate hosts, subject to the known limits of domain-validated certificate issuance.
 3. Domain control establishes cryptographic identity only; it says nothing about the legal entity (§2.5).
 4. Legal-entity attribution is only as strong as the issuer's off-protocol verification process (LEI data is public; the DID-to-LEI binding is an operational decision).
@@ -358,9 +358,9 @@ Each threat lists the attacker classes involved, the attack, its impact, mitigat
 #### T-CRY-01 — Algorithm and key-type confusion — **H**
 
 - **Attacker:** A5
-- **Attack:** Without an allowlist and a binding between cryptosuite and key type, verifiers may accept weak curves, invalid points, or a cryptosuite inconsistent with the key. The weakest accepted option sets the security floor.
-- **Recommendation:** A normative allowlist (Ed25519 and P-256 for signing; X25519 and P-256 for key agreement), binding of `eddsa-jcs-2022` to Ed25519 keys and `ecdsa-jcs-2019` to P-256 keys, and validation of public keys.
-- **Spec status:** Addressed in §3.1.1 (algorithm allowlist, cryptosuite binding, public key validation) and §6.3.
+- **Attack:** An implementation that accepts any advertised algorithm or fails to bind a cryptosuite to the resolved key may accept weak algorithms, invalid points, or incompatible key types. The weakest option accepted for an operation sets its security floor.
+- **Recommendation:** Enforce a local policy for supported algorithms and parameters by operation, bind the cryptosuite to the resolved key type and parameters, and validate the public key before use. Publishing a key does not make it acceptable under that policy.
+- **Spec status:** Addressed in §3.1.1 (local policy, cryptosuite binding, public key validation) and §6.3.
 
 #### T-CRY-02 — Key-purpose confusion and JWS header trust — **M**
 
@@ -373,7 +373,7 @@ Each threat lists the attacker classes involved, the attack, its impact, mitigat
 
 - **Attacker:** A5
 - **Attack:** §4.3 allows additional contexts. Remote context loading creates SSRF and substitution risk, and term redefinition can change meaning for processors that interpret JSON-LD.
-- **Recommendation:** A static context allowlist, no remote context loading, and processing as plain JSON against a strict schema (the JCS cryptosuites do not require JSON-LD processing).
+- **Recommendation:** Preconfigure the contexts required by supported verification methods and cryptosuites, reject unknown contexts when needed for verification, and avoid fetching contexts supplied by untrusted documents. Follow the selected cryptosuite's processing rules; the recommended JCS suites do not require JSON-LD processing.
 
 #### T-CRY-04 — Parser differentials — **M**
 
@@ -478,7 +478,7 @@ This section collects deployment recommendations for implementation partners. It
 3. Infrastructure administrators hold no signing capability, and no single person can both change key access policy and use the key.
 4. Key access, policy changes, and every signing operation recorded in a tamper-evident log that administrators cannot alter, with alerting on policy changes and unusual signing volume.
 5. Keys isolated from other workloads, and signing components accessible only to authenticated, authorised callers.
-6. Algorithms restricted to the specification's allowlist (Ed25519 for did:webvh log entries; Ed25519 or P-256 for credentials and presentations; X25519 or P-256 for key agreement).
+6. Algorithms restricted by local security policy for each operation (§3.1.1). DID log entry proofs remain subject to the DID method's requirements (Ed25519 under did:webvh 1.0).
 7. Rotation and destruction planned for in advance.
 
 ### 6.3 Validate What You Sign
@@ -548,7 +548,7 @@ The table below tracks the protocol-level changes this analysis recommends again
 | 5 | §6.1 | Key the trust perimeter on (issuer DID, credential type); allow domain scoping of issuers. | T-VC-05, T-TA-02 | Addressed for credential types (§6.1) and for hosting domains (§4.12, SHOULD). Remaining: domain scoping for LEI issuers. |
 | 6 | §5.2 | Require status list `validFrom` / `validUntil`, maximum age, monotonic acceptance, and issuer equality; cap list size. | T-REV-01, T-REV-02, T-REV-03 | Addressed except size caps. |
 | 7 | §3.2 / §5.2 | Introduce a separate status-list signing key, or require strict schema separation. | T-REV-05 | Remaining. |
-| 8 | §3.1.1 / §6.3 | Algorithm allowlist; cryptosuite-to-key-type binding; point validation; key under the expected relationship. | T-CRY-01, T-CRY-02 | Addressed (§3.1.1, §6.3). |
+| 8 | §3.1.1 / §6.3 | Local algorithm policy; cryptosuite-to-key binding; public key validation; key under the expected relationship. | T-CRY-01, T-CRY-02 | Addressed (§3.1.1, §6.3). |
 | 9 | §2.3 / §3.2.2 | Verifiers cache the highest verified `versionId`; cap `ttl`; reject off-origin `#whois` / `#files` overrides; forbid use of the DID Management Key in verification relationships. | T-RES-02, T-DID-03, T-DID-04 | `ttl` cap addressed (§2.3). Remaining: `versionId` caching, off-origin overrides, management key separation. |
 | 10 | §2.4 / new section | OTL witness and watcher profile: when required, independence requirements, verifier behaviour on divergence, first-contact policy. | T-DID-01, T-DID-07, T-RES-03, T-RES-04 | Watcher set and divergence handling addressed (§2.4). Remaining: witness profile and first-contact policy. |
 | 11 | §4.12 to §4.17 | Define a hosting credential type, including the authoritative watcher set and custody model. | T-RES-05, T-VC-09 | Addressed except the custody model. |
