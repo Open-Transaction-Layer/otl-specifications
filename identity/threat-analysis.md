@@ -30,7 +30,7 @@ Section references of the form "§x.y" refer to the OTL Identity Layer Specifica
 | DID Management Key | Key(s) listed in the did:webvh `updateKeys` parameter. Signs every log entry and can change any key, service, or parameter in the DID. |
 | Witnesses | did:key identities whose threshold of proofs (`did-witness.json`) is required before a log entry is valid. Defined by did:webvh; not currently profiled by OTL. |
 | Watchers | Services that retrieve and cache every log version, and in some profiles also sign their observations. The watcher set a verifier uses is defined in §2.4. |
-| Credential Issuer | Entity holding a did:webvh and a dedicated credential signing key, referenced from its `assertionMethod`, that signs VCs and status lists (§3.2.1, §4.2). |
+| Credential Issuer | Entity holding a did:webvh and a credential signing key, referenced from its `assertionMethod`, that signs VCs and status lists (§3.2.1, §4.2). |
 | OtlLeiCredential | VC binding a DID to an ISO 17442 LEI and GLEIF Level 1 data. Issued by an LOU (§4.8) or, prior to LOU onboarding, by a platform operator (§3.2). |
 | OtlHostingCredential | VC issued by a hosting provider stating that it hosts a given DID, naming the participant by its common name and optionally listing the DID's watchers (§4.12 to §4.17). |
 | whois VP | Verifiable Presentation published by the holder, containing the credentials it chooses to disclose (§4.4). |
@@ -125,9 +125,9 @@ Each threat lists the attacker classes involved, the attack, its impact, mitigat
 #### T-DID-04 — Key reuse across purposes — **M**
 
 - **Attacker:** A3, A4, A6
-- **Attack:** did:webvh allows an `updateKeys` key to also appear as a `verificationMethod`. A key used for routine signing is then also the identity's master key.
-- **Recommendation:** The DID Management Key MUST NOT appear in any verification relationship, and no key may serve more than one OTL purpose. Verifiers SHOULD reject DIDs that violate this.
-- **Spec status:** Partly addressed. §3.2.1 makes the credential signing key exclusive to credentials, and §3.3 declares purpose only through verification relationships and requires each layer-defined relationship to state which other relationships may share its keys. Nothing yet forbids the DID Management Key from also appearing in a verification relationship, and no rule yet governs reuse between `authentication` and `keyAgreement`.
+- **Attack:** If a key is authorised for several purposes, a compromise affects every purpose it serves. Reusing a did:webvh `updateKeys` key for routine signing can also give an attacker control of the DID.
+- **Recommendation:** Use separate keys for distinct purposes, especially for DID management and credential issuance. Keep the DID Management Key out of the document's verification relationships.
+- **Spec status:** §3.2.1 and §3.3 recommend separate keys but allow reuse across verification relationships when the key meets each relationship's requirements. Verifiers still check that the relevant relationship authorises the key for the operation. DID management authority comes from the did:webvh log, not a verification relationship (§3.2.2).
 
 #### T-DID-05 — Rotation back to a previously used key — **M**
 
@@ -549,7 +549,7 @@ The table below tracks the protocol-level changes this analysis recommends again
 | 6 | §5.2 | Require status list `validFrom` / `validUntil`, maximum age, monotonic acceptance, and issuer equality; cap list size. | T-REV-01, T-REV-02, T-REV-03 | Addressed except size caps. |
 | 7 | §3.2 / §5.2 | Introduce a separate status-list signing key, or require strict schema separation. | T-REV-05 | Remaining. |
 | 8 | §3.1.1 / §6.3 | Algorithm allowlist; cryptosuite-to-key-type binding; point validation; key under the expected relationship. | T-CRY-01, T-CRY-02 | Addressed (§3.1.1, §6.3). |
-| 9 | §2.3 / §3.2.2 | Verifiers cache the highest verified `versionId`; cap `ttl`; reject off-origin `#whois` / `#files` overrides; forbid use of the DID Management Key in verification relationships. | T-RES-02, T-DID-03, T-DID-04 | `ttl` cap addressed (§2.3). Remaining: `versionId` caching, off-origin overrides, management key separation. |
+| 9 | §2.3 / §3.2.2 | Verifiers cache the highest verified `versionId`; cap `ttl`; reject off-origin `#whois` / `#files` overrides; recommend keeping the DID Management Key out of verification relationships. | T-RES-02, T-DID-03, T-DID-04 | `ttl` cap addressed (§2.3). Remaining: `versionId` caching, off-origin overrides, management key separation. |
 | 10 | §2.4 / new section | OTL witness and watcher profile: when required, independence requirements, verifier behaviour on divergence, first-contact policy. | T-DID-01, T-DID-07, T-RES-03, T-RES-04 | Watcher set and divergence handling addressed (§2.4). Remaining: witness profile and first-contact policy. |
 | 11 | §4.12 to §4.17 | Define a hosting credential type, including the authoritative watcher set and custody model. | T-RES-05, T-VC-09 | Addressed except the custody model. |
 | 12 | §4.3 | Static context allowlist, no remote context loading, strict schemas, reject duplicate keys. | T-CRY-03, T-CRY-04 | Remaining. |
