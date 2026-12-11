@@ -59,7 +59,7 @@ Section references of the form "§x.y" refer to the OTL Identity Layer Specifica
 2. TLS and the WebPKI authenticate hosts, subject to the known limits of domain-validated certificate issuance.
 3. Domain control establishes cryptographic identity only; it says nothing about the legal entity (§2.5).
 4. Legal-entity attribution is only as strong as the issuer's off-protocol verification process (LEI data is public; the DID-to-LEI binding is an operational decision).
-5. Trust decisions are local (P5). There is no protocol-defined root; each verifier's perimeter configuration is assumed to reflect their risk decisions and is integrity-protected.
+5. Trust decisions are local (§6.1). There is no protocol-defined root; each verifier's perimeter configuration is assumed to reflect their risk decisions and is integrity-protected.
 6. Compromise recovery for trust anchors and DIDs is out-of-band (§5.4) and is assumed to be timely. This document treats that assumption as a risk.
 
 ---
@@ -343,9 +343,9 @@ Each threat lists the attacker classes involved, the attack, its impact, mitigat
 
 #### T-TA-05 — LEI credentials from non-LOU issuers — **M**
 
-- **Attacker:** Confusion rather than a specific attacker, exploitable by A6/A7
-- **Attack:** §4.6 and §4.8 define LOUs as the issuers of OtlLeiCredential, but §3.2 also allows a platform operator to issue it before LOU onboarding. Verifiers cannot distinguish "a GLEIF-accredited LOU attested this" from "a platform operator attested this", and `registration.managingLou` is then inconsistent with `issuer`.
-- **Recommendation:** Either define a separate credential type for operator-attested LEI bindings, or define how `issuer` and `managingLou` relate and what verifiers should conclude from each.
+- **Attacker:** A6 (malicious issuer), A7 (configuration tampering)
+- **Attack:** A non-LOU issuer can sign a credential claiming type OtlLeiCredential and include a real LOU's LEI in `registration.managingLou`. If the verifier trusts that issuer for OtlLeiCredential without confirming that it is an LOU, it can mistake the claim for an LOU attestation.
+- **Recommendation:** Confirm that an issuer is an LOU before adding its DID to the trust perimeter for OtlLeiCredential (§4.6, §4.8, §6.1). Use a separate credential type for operator-attested LEI bindings if needed.
 
 #### T-TA-06 — Fraudulent DID-to-LEI binding — **H**
 
