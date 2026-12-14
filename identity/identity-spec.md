@@ -80,37 +80,38 @@ The DID document is a JSON-LD document. For did:webvh it is the `state` of the l
 
 ### 3.1 Required `@context` Entries
 
-| Context URI | Key Type Enabled | Required When |
-|---|---|---|
-| `https://www.w3.org/ns/did/v1` | — (base DID Core vocabulary) | Always |
-| `https://w3id.org/security/suites/ed25519-2020/v1` | Ed25519VerificationKey2020 | Any verificationMethod entry in the document uses Ed25519 |
-| `https://w3id.org/security/suites/jws-2020/v1` | JsonWebKey2020 (P-256 only, §3.1.1) | Any verificationMethod or keyAgreement entry uses a P-256 key — for signing, or for ECDH key agreement |
-| `https://w3id.org/security/suites/x25519-2020/v1` | X25519KeyAgreementKey2020 | Any keyAgreement entry uses X25519 |
+A DID document MUST include `https://www.w3.org/ns/did/v1` and any additional contexts needed to define the verification method types and key material properties it uses. The following are common contexts, not an exhaustive list:
+
+| Context URI | Verification method types defined |
+|---|---|
+| `https://www.w3.org/ns/cid/v1` | `Multikey`, `JsonWebKey` |
+| `https://w3id.org/security/suites/ed25519-2020/v1` | `Ed25519VerificationKey2020` |
+| `https://w3id.org/security/suites/jws-2020/v1` | `JsonWebKey2020` |
+| `https://w3id.org/security/suites/x25519-2020/v1` | `X25519KeyAgreementKey2020` |
 
 #### 3.1.1 Cryptographic Agility
 
-The Identity layer does not mandate a single signature or key-agreement algorithm. A verificationMethod entry MAY use Ed25519VerificationKey2020 (Ed25519) or JsonWebKey2020 with a P-256/secp256r1 key for signing. A keyAgreement entry MAY use X25519KeyAgreementKey2020 (X25519, ECDH-ES per RFC 8037) or JsonWebKey2020 with a P-256 curve (ECDH-ES per RFC 7518) for key agreement. Verifying and encrypting parties SHOULD support as many of these as practical; the signing or decrypting party — not the verifier — determines which supported key and algorithm is actually used for a given operation, simply by virtue of which key it publishes and signs or decrypts with.
+The Identity layer does not prescribe an allowlist of verification method types, key encodings, or algorithms. A participant MAY publish any verification method permitted by DID Core and its DID method. To use a key for an operation, the key MUST be authorized by the appropriate verification relationship and its representation and algorithm MUST be compatible with the applicable cryptosuite or encryption protocol. Implementations MUST NOT use a key or algorithm they do not support or that their local security policy disallows. An unused, unsupported verification method does not by itself invalidate the DID document.
 
-**Algorithm allowlist.** The permitted algorithms are exactly these:
+**Recommended for interoperability today.** Participants and implementations SHOULD use and support the combinations below where practical. These recommendations do not rule out other combinations. Existing encodings such as `Ed25519VerificationKey2020`, `JsonWebKey2020`, and `X25519KeyAgreementKey2020` remain permitted where the applicable suite or protocol supports them.
 
-| Purpose | Permitted key types |
-|---|---|
-| Signing (`verificationMethod`, `assertionMethod`, `authentication`) | Ed25519 (Ed25519VerificationKey2020, or JsonWebKey2020 with an Ed25519 key); P-256 (JsonWebKey2020) |
-| Key agreement (`keyAgreement`) | X25519 (X25519KeyAgreementKey2020); P-256 (JsonWebKey2020) |
+| Purpose | Recommended algorithms | Interoperable use |
+|---|---|---|
+| Signing (`assertionMethod`, `authentication`) | Ed25519 or P-256 (secp256r1) | For Data Integrity proofs, use `Multikey` with `eddsa-jcs-2022` for Ed25519 or `ecdsa-jcs-2019` for P-256 (§6.3). |
+| Key agreement (`keyAgreement`) | X25519 or P-256 (secp256r1) | Use the representation required by the encryption protocol. For JOSE ECDH-ES, see RFC 8037 (X25519) or RFC 7518 (P-256). |
 
-A verifier MUST reject any signature made with a key of another type or curve, and an encrypting party MUST NOT use a keyAgreement key of another type or curve. Other curves that a JWK can represent are not permitted.
+**Cryptosuite binding.** A verifier MUST determine the verification method type and key parameters from the resolved DID document, not from the proof. It MUST reject a proof if the cryptosuite is unsupported, disallowed by local policy, or incompatible with the resolved verification method, key algorithm, or parameters. An encrypting party MUST make the corresponding compatibility checks before using a recipient's key.
 
-**Cryptosuite binding.** A proof's `cryptosuite` MUST match the type of the key its `verificationMethod` resolves to: `eddsa-jcs-2022` only with an Ed25519 key, and `ecdsa-jcs-2019` only with a P-256 key. A verifier MUST determine the key type from the DID document, never from the proof, and MUST reject a proof whose `cryptosuite` is unknown or does not match that key type.
+**Public key validation.** Before using a public key, a verifier or encrypting party MUST validate it according to the applicable key format and algorithm. For example, a P-256 key MUST decode to a finite point on the curve with correctly sized coordinates, and an Ed25519 key MUST have a valid 32-byte point encoding. X25519 key agreement MUST fail if it produces an all-zero shared secret (RFC 7748 §6.1). A key that fails validation MUST NOT be used.
 
-**Public key validation.** Before using a public key, a verifier or encrypting party MUST validate it:
+#### 3.1.2 Post-Quantum Migration
 
-- A P-256 key MUST be a point on the curve, not the point at infinity, with coordinates of the correct length.
-- An Ed25519 key MUST be a valid 32-byte point encoding.
-- An X25519 key agreement MUST be rejected if it produces an all-zero shared secret (RFC 7748 §6.1).
+Participants SHOULD begin migrating DID document keys to post-quantum cryptography as soon as the applicable specifications for both representing the keys in the DID document and using them in the relevant proofs or encryption protocol are final. Implementations SHOULD add support on the same basis. During migration, participants SHOULD coordinate with counterparties before retiring classical keys. Credential issuers follow the planned rotation procedure in §3.2.1.
 
-A key that fails validation is treated as no key at all.
+- **Signing:** The W3C [Quantum-Resistant Cryptosuites v1.0](https://www.w3.org/TR/vc-di-quantum-resistant/) Working Draft defines `Multikey` encodings and Data Integrity proof suites for post-quantum signatures, including ML-DSA. It does not cover key agreement or encapsulation.
+- **Key agreement / encapsulation:** For JOSE-based encryption, the IETF [JOSE HPKE PQ & PQ/T Algorithm Registrations](https://datatracker.ietf.org/doc/draft-ietf-jose-hpke-pq-pqt/) Internet-Draft specifies ML-KEM and hybrid KEM JWKs and their use in JWE. These public JWKs can be carried under `keyAgreement` using [`JsonWebKey`](https://www.w3.org/TR/cid-1.0/#JsonWebKey) and `publicKeyJwk`. The applicable encryption protocol must also specify how to use those keys; publishing one does not add support to an existing encryption protocol.
 
-> **Note:** Post-quantum key agreement (e.g. ML-KEM) is anticipated but not specified here: no ratified JOSE/JWK or Data-Integrity representation for ML-KEM existed at the time of this draft. Once one is standardized, it will be added as a further optional keyAgreement key type under the same agility principle (see §8); participants and verifiers are not expected to implement it before then.
+These drafts are references for migration planning, not requirements to implement draft formats. Migrating DID document keys does not change the did:webvh 1.0 `updateKeys` and log-proof requirements (§3.2.2) or make DID resolution post-quantum secure.
 
 ### 3.2 Key Inventory
 
@@ -118,12 +119,12 @@ This inventory covers only keys the Identity layer itself defines and governs. O
 
 | Key | Type | Holder | Status | Purpose |
 |---|---|---|---|---|
-| Credential signing key (`assertionMethod`) | Ed25519VerificationKey2020 or JsonWebKey2020 (§3.1.1) | Credential issuer (e.g. a Local Operating Unit, or platform operator prior to LOU onboarding) | Conditional — MUST for credential issuers, §3.2.1 | Dedicated key credential issuers MUST use to sign verifiable credentials (§4.3), referenced from the DID document's `assertionMethod`; a proof signed by any key not referenced there MUST be rejected. |
+| Credential signing key (`assertionMethod`) | Any verification method compatible with the credential proof's cryptosuite (§3.1.1, §6.3) | Credential issuer (e.g. a Local Operating Unit, or platform operator prior to LOU onboarding) | Conditional — MUST for credential issuers, §3.2.1 | Dedicated key credential issuers MUST use to sign verifiable credentials (§4.3), referenced from the DID document's `assertionMethod`; a proof signed by any key not referenced there MUST be rejected. |
 | DID Management Key | Method-defined multikey (Ed25519 under did:webvh 1.0, which permits only the `eddsa-jcs-2022` cryptosuite for log entry proofs) | DID operator's DID Management System | Required | Declared via the did:webvh `updateKeys` parameter, not `verificationMethod`. Authorizes publication of new log entries — key rotation, service-entry changes, deactivation. See §3.2.2. |
 
 #### 3.2.1 Credential Signing Key (`assertionMethod`) — Conditional (MUST for credential issuers)
 
-A credential issuer (but not other participants) MUST declare a dedicated verification method (Ed25519VerificationKey2020 or JsonWebKey2020, §3.1.1) and reference it from the `assertionMethod` relationship of its DID document (§3.3). The key's `id` is not fixed by this specification; a verifier finds it through the `verificationMethod` of the credential's proof (§6.3).
+A credential issuer (but not other participants) MUST declare a dedicated verification method compatible with the credential proof's cryptosuite (§3.1.1, §6.3) and reference it from the `assertionMethod` relationship of its DID document (§3.3). The key's `id` is not fixed by this specification; a verifier finds it through the `verificationMethod` of the credential's proof (§6.3).
 
 A verifier MUST accept a credential proof (§4.3) only if the proof's `verificationMethod` resolves to a key referenced in the `assertionMethod` of the issuer's DID document. A proof signed by any other key MUST be rejected.
 
@@ -136,9 +137,9 @@ The rationale: a different threat model (compromise mints fraudulent legal-entit
 ```json
 {
   "id": "did:webvh:lou.example#vc-key-1",
-  "type": "Ed25519VerificationKey2020",
+  "type": "Multikey",
   "controller": "did:webvh:lou.example",
-  "publicKeyMultibase": "<base58btc-Ed25519-public-key>"
+  "publicKeyMultibase": "z<base58btc-multicodec-prefixed-Ed25519-public-key>"
 }
 ```
 
@@ -223,7 +224,7 @@ Every OTL credential type, whatever it attests to, shares this outer shape. A sp
 | `validUntil` | `string` | ISO 8601 timestamp after which the credential is expired. The general rule is that this MAY be present; a specific credential type's own specification MAY strengthen this to MUST — OtlLeiCredential does (§4.8). |
 | `credentialSubject` | `object` | Type-specific payload. The one field every credential type shares is `credentialSubject.id`, the did:webvh of the subject. |
 | `credentialStatus` | `BitstringStatusListEntry[]` | Revocation pointer. The general rule (§5) is that this MAY be present; a specific credential type's own specification MAY strengthen this to MUST — OtlLeiCredential does (§4.8). |
-| `proof` | `CredentialProof` | Ed25519 or P-256 DataIntegrityProof signed by a key referenced in the issuer's `assertionMethod` (§3.2.1, §6.3). |
+| `proof` | `CredentialProof` | DataIntegrityProof signed by a compatible key referenced in the issuer's `assertionMethod` (§3.2.1, §6.3). |
 
 ### 4.4 Verifiable Presentation — `whois` Endpoint (General)
 
@@ -268,7 +269,7 @@ Following the generic Credential structure (§4.3), OtlLeiCredential fixes these
 | `issuer` | `string` | DID of the issuing Local Operating Unit (LOU). Self-issued LEI credentials are not valid. |
 | `validUntil` | `string` | MUST be present (stricter than the general MAY in §4.3) and MUST NOT be later than `credentialSubject.registration.nextRenewalDate` (§4.9). |
 | `credentialStatus` | `BitstringStatusListEntry[]` | MUST be present (stricter than the general MAY in §4.3); validators MUST check before trusting (§5). |
-| `proof` | `CredentialProof` | Ed25519 or P-256 DataIntegrityProof signed by a key referenced in the issuer's `assertionMethod` (§6.3). |
+| `proof` | `CredentialProof` | DataIntegrityProof signed by a compatible key referenced in the issuer's `assertionMethod` (§6.3). |
 
 ### 4.9 OtlLeiCredential — `credentialSubject` Fields
 
@@ -363,7 +364,7 @@ Following the generic Credential structure (§4.3), OtlHostingCredential fixes t
 | `type` | `string[]` | Always `["VerifiableCredential", "OtlHostingCredential"]` |
 | `issuer` | `string` | DID of the hosting provider. Self-issued hosting credentials are not valid. |
 | `credentialStatus` | `BitstringStatusListEntry[]` | MUST be present (stricter than the general MAY in §4.3); validators MUST check before trusting (§5). The provider revokes the credential through its status list when it no longer vouches for the subject DID (§4.17). |
-| `proof` | `CredentialProof` | Ed25519 or P-256 DataIntegrityProof signed by a key referenced in the issuer's `assertionMethod` (§6.3). |
+| `proof` | `CredentialProof` | DataIntegrityProof signed by a compatible key referenced in the issuer's `assertionMethod` (§6.3). |
 
 ### 4.14 OtlHostingCredential — `credentialSubject` Fields
 
@@ -576,26 +577,18 @@ Any failure in a validation chain (§5.3) — an untrusted issuer, a failed proo
 
 ### 6.3 CredentialProof (DataIntegrityProof)
 
-All credential and presentation proofs in the Identity layer use the W3C DataIntegrityProof format — an Ed25519 or P-256 signature (§3.1.1) produced by the `eddsa-jcs-2022` or `ecdsa-jcs-2019` cryptosuite.
+All credential and presentation proofs in the Identity layer use the W3C Data Integrity `DataIntegrityProof` format. The signer and verifier MUST follow the selected cryptosuite's rules for canonicalization, hashing, signing, verification, and proof encoding. See §3.1.1 for recommended suites and key compatibility checks.
 
-**Signature input.** The signature is computed over the concatenation of two SHA-256 digests, as those cryptosuites define:
-
-```
-hashData = SHA-256(JCS(proofConfig)) || SHA-256(JCS(unsecuredDocument))
-```
-
-where `unsecuredDocument` is the document with the `proof` field removed, and `proofConfig` is the proof block without `proofValue`, carrying the document's `@context`. Both are canonicalized per RFC 8785.
-
-> **Note:** The proof block MUST be covered by the signature, which is why it is hashed as `proofConfig` rather than discarded along with `proofValue`. A construction that signs only the document body leaves `proofPurpose`, `created`, `domain` and `challenge` unauthenticated, so a signature can be lifted onto a contradictory proof block and still verify — defeating purpose separation, freshness, audience binding and replay protection.
+The proof MUST cryptographically bind the proof configuration to the document, including `proofPurpose` and, where present, `created`, `domain`, and `challenge`. For example, `eddsa-jcs-2022` and `ecdsa-jcs-2019` with the recommended keys sign the concatenation of the SHA-256 digests of the JCS-canonicalized proof configuration and unsecured document, in that order. This construction is specific to those suite and key combinations; other suites can use different constructions.
 
 | Field | Description |
 |---|---|
 | `type` | Always `"DataIntegrityProof"` |
-| `cryptosuite` | `eddsa-jcs-2022` for an Ed25519 signing key, or `ecdsa-jcs-2019` for a P-256 (JsonWebKey2020) signing key — whichever the signer's key type is (§3.1.1). A verifier MUST reject a proof whose cryptosuite does not match the key type, or is neither of these. |
+| `cryptosuite` | Identifier of the Data Integrity cryptosuite used to create the proof. The verifier MUST check that the suite is supported, permitted, and compatible with the resolved key (§3.1.1). |
 | `created` | ISO 8601 creation timestamp |
 | `verificationMethod` | Key reference: on a VC, a key reference under the issuer's DID that is listed in the issuer's `assertionMethod` (§3.2.1) — the Identity layer mandates a dedicated key for this purpose. On a VP, the key reference is under the holder's DID (the VP `holder` field) and MUST be listed in the holder's `authentication`. Which signing key the holder uses for presentations is defined by whichever other layer specifies the holder's general-purpose signing key, not by this specification. |
 | `proofPurpose` | `"assertionMethod"` on a VC; `"authentication"` on a VP. A verifier MUST reject a proof whose `proofPurpose` is not the one its document type requires, and MUST require the key to be referenced from the matching relationship in the signer's DID document. |
-| `proofValue` | Multibase base58btc string (`z`-prefix) of the raw signature — 64 bytes for Ed25519. |
+| `proofValue` | Multibase-encoded proof value as defined by the selected cryptosuite. |
 
 ---
 
@@ -630,10 +623,15 @@ External standards, specifications, and registries this document builds on, coll
 | DID Core v1.0 | W3C | Base DID document vocabulary and resolution | §3.1 |
 | Verifiable Credentials Data Model v2.0 | W3C | Credential / Presentation JSON-LD shape | §4 |
 | Bitstring Status List v1.0 | W3C | Credential revocation mechanism | §5 |
-| VC Data Integrity 1.0 | W3C | DataIntegrityProof format; `eddsa-jcs-2022` / `ecdsa-jcs-2019` cryptosuites | §6.3 |
-| Ed25519 Signature 2020, JWS 2020, X25519 Key Agreement 2020 (security vocab.) | W3C | Verification method types — Ed25519VerificationKey2020, JsonWebKey2020, X25519KeyAgreementKey2020 | §3.1 |
+| [VC Data Integrity 1.0](https://www.w3.org/TR/vc-data-integrity/) | W3C | DataIntegrityProof format | §6.3 |
+| [EdDSA Cryptosuites v1.0](https://www.w3.org/TR/vc-di-eddsa/), [ECDSA Cryptosuites v1.0](https://www.w3.org/TR/vc-di-ecdsa/) | W3C | `eddsa-jcs-2022` and `ecdsa-jcs-2019` | §3.1.1, §6.3 |
+| [Controlled Identifiers v1.0](https://www.w3.org/TR/cid-1.0/) | W3C | `Multikey` and `JsonWebKey` verification method types | §3.1, §3.1.2 |
+| Ed25519 Signature 2020, JWS 2020, X25519 Key Agreement 2020 (security vocab.) | W3C community | `Ed25519VerificationKey2020`, `JsonWebKey2020`, `X25519KeyAgreementKey2020` | §3.1 |
+| [Quantum-Resistant Cryptosuites v1.0](https://www.w3.org/TR/vc-di-quantum-resistant/) (Working Draft) | W3C | Post-quantum signing keys and Data Integrity cryptosuites; migration reference | §3.1.2 |
+| [JOSE HPKE PQ & PQ/T Algorithm Registrations](https://datatracker.ietf.org/doc/draft-ietf-jose-hpke-pq-pqt/) (Internet-Draft) | IETF | ML-KEM and hybrid KEM JWKs and JOSE use; migration reference | §3.1.2 |
 | RFC 2119 | IETF | Normative keywords (MUST / SHOULD / MAY) | §1.1 |
-| RFC 7518, 8037, 8785 | IETF | JWA / CFRG algorithms and JSON Canonicalization behind the Data Integrity cryptosuites | §3.1.1 |
+| RFC 7518, 7748, 8037 | IETF | JOSE ECDH-ES and X25519 shared-secret validation | §3.1.1 |
+| RFC 8785 | IETF | JSON Canonicalization Scheme (JCS) | §6.3 |
 | ISO 17442, 20275, 3166-1/-2 | ISO | LEI code, Entity Legal Form code, country / subdivision codes | §4.9 |
 
 > **Note:** Where this document's field tables conflict with a cited standard's own text, the standard is authoritative; this document only describes how OTL profiles or constrains it.
